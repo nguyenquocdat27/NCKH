@@ -102,9 +102,12 @@ async function processAndRenderAI(imageData, loadingEl, contentEl, resultText) {
 
     const demoNote = result.demo_mode
       ? `<div class="mt-3 p-2 bg-yellow-50 border border-yellow-200 rounded-lg text-xs text-yellow-700">
-           ⚠️ DEMO mode — đặt file <code class="font-mono bg-white px-1 rounded">multilabel_model_gpu.pth</code> vào thư mục rồi restart.
+           ⚠️ DEMO mode — không kết nối được Hugging Face và thiếu <code class="font-mono bg-white px-1 rounded">multilabel_model_gpu.pth</code>.
          </div>`
-      : '';
+      : `<div class="mt-3 p-2 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-700 flex items-center justify-between">
+           <span>✅ Phân tích thực tế qua <strong>Hugging Face AI</strong></span>
+           <span class="font-mono text-[10px] text-emerald-600">dat2709/nghiencuu</span>
+         </div>`;
 
     const legendHtml = !result.healthy && heatmapHtml ? `
       <div class="flex items-center gap-3 text-xs text-slate-500 mb-3 px-1">
@@ -126,6 +129,7 @@ async function processAndRenderAI(imageData, loadingEl, contentEl, resultText) {
     `;
 
     if (window.lucide) window.lucide.createIcons();
+    contentEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     const msg = result.healthy ? '✅ Cây khỏe mạnh!' : `⚠️ Thiếu: ${result.deficient_names.join(', ')}`;
     if (window.showToast) window.showToast(msg);
 
@@ -148,8 +152,10 @@ async function processAndRenderAI(imageData, loadingEl, contentEl, resultText) {
 
 async function scanAI() {
   const preview = document.getElementById('preview-image');
-  if (!preview || !preview.src || preview.src.includes('placeholder')) {
-    if (window.showToast) window.showToast('Vui lòng chọn hoặc chụp ảnh trước!');
+  const imageSource = window.personalImageData || (preview && !preview.classList.contains('hidden') ? preview.src : '');
+
+  if (!imageSource || imageSource.includes('placeholder') || imageSource === window.location.href) {
+    if (window.showToast) window.showToast('Vui lòng chụp ảnh hoặc chọn ảnh từ thư viện trước!');
     return;
   }
 
@@ -157,11 +163,18 @@ async function scanAI() {
   const loadingEl = document.getElementById('ai-loading');
   const contentEl = document.getElementById('ai-result-content');
   const resultText = document.getElementById('ai-result-text');
+  const scanLine = document.getElementById('scan-line');
 
   if (!resultBox) return;
   resultBox.classList.remove('hidden');
-  
-  await processAndRenderAI(preview.src, loadingEl, contentEl, resultText);
+  if (scanLine) scanLine.classList.remove('hidden');
+  resultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+  try {
+    await processAndRenderAI(imageSource, loadingEl, contentEl, resultText);
+  } finally {
+    if (scanLine) scanLine.classList.add('hidden');
+  }
 }
 
 async function scanImage() {

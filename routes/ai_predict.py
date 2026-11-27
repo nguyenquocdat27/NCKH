@@ -13,7 +13,7 @@ HF_API_URL = os.getenv('HUGGINGFACE_API_URL') # Ví dụ: "https://dat2709-nghie
 HF_TOKEN   = os.getenv('HUGGINGFACE_TOKEN')
 # Add fallback space if env var is missing
 if not HF_API_URL:
-    HF_API_URL = "dat2709/nghiencuu" # Can pass HF space ID to gradio_client Directly
+    HF_API_URL = "https://dat2709-nghiencuu.hf.space" # Direct space URL avoids hub API 403/rate-limits
 
 try:
     from gradio_client import Client, handle_file
@@ -119,10 +119,11 @@ def perform_prediction(image_base64):
             import tempfile
 
             img_data = image_base64
+            suffix = ".jpg" if "image/jpeg" in image_base64[:40].lower() else ".png"
             if ',' in img_data:
                 img_data = img_data.split(',')[1]
 
-            with tempfile.NamedTemporaryFile(delete=False, suffix=".png") as tmp:
+            with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
                 tmp.write(base64.b64decode(img_data))
                 tmp_file_path = tmp.name
 

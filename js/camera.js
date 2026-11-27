@@ -797,6 +797,108 @@ function handleImageUpload(event) {
 
 let currentFacingMode = 'environment'; // Mặc định mở camera sau (rear camera)
 let activeCameraStream = null;
+window.personalImageData = null; // Lưu trực tiếp ảnh thực tế (dataURL hoặc URL mẫu) để quét AI
+
+function resetPersonalResult() {
+  const resultBox = document.getElementById('ai-result-box');
+  const contentEl = document.getElementById('ai-result-content');
+  const resultText = document.getElementById('ai-result-text');
+  if (resultBox) resultBox.classList.add('hidden');
+  if (contentEl) contentEl.classList.add('hidden');
+  if (resultText) resultText.innerHTML = '';
+}
+
+function setPersonalPreviewImage(src, badgeHtml, badgeClass) {
+  window.personalImageData = src;
+
+  const preview = document.getElementById('preview-image');
+  const placeholder = document.getElementById('preview-placeholder');
+  const clearBtn = document.getElementById('clear-preview-btn');
+  const badge = document.getElementById('preview-badge');
+  const cameraWrapper = document.getElementById('camera-wrapper');
+
+  if (cameraWrapper) cameraWrapper.classList.add('hidden');
+  if (placeholder) placeholder.classList.add('hidden');
+  if (clearBtn) clearBtn.classList.remove('hidden');
+
+  if (preview) {
+    preview.src = src;
+    preview.classList.remove('hidden');
+  }
+  if (badge && badgeHtml) {
+    badge.innerHTML = badgeHtml;
+    if (badgeClass) badge.className = badgeClass;
+  }
+
+  // Đồng bộ currentImage cho luồng Pro nếu chuyển qua
+  if (typeof currentImage !== 'undefined') {
+    currentImage = src;
+    const uploadPreview = document.getElementById('upload-image-preview');
+    const scanPreview = document.getElementById('scan-image-preview');
+    const scanBtn = document.getElementById('scan-btn');
+    if (uploadPreview) uploadPreview.src = src;
+    if (scanPreview) scanPreview.src = src;
+    if (scanBtn) scanBtn.disabled = false;
+  }
+
+  resetPersonalResult();
+}
+
+window.resetPersonalImage = function() {
+  stopCamera();
+  window.personalImageData = null;
+
+  const preview = document.getElementById('preview-image');
+  const placeholder = document.getElementById('preview-placeholder');
+  const clearBtn = document.getElementById('clear-preview-btn');
+  const badge = document.getElementById('preview-badge');
+
+  if (preview) {
+    preview.src = '';
+    preview.classList.add('hidden');
+  }
+  if (placeholder) placeholder.classList.remove('hidden');
+  if (clearBtn) clearBtn.classList.add('hidden');
+  if (badge) {
+    badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span> <span>📷 Sẵn sàng quét AI</span>`;
+    badge.className = "absolute top-3.5 left-3.5 px-3 py-1 rounded-full text-[11px] font-bold bg-slate-950/80 text-cyan-300 backdrop-blur-md border border-cyan-400/40 flex items-center gap-1.5 shadow-md z-20";
+  }
+
+  document.querySelectorAll('.sample-leaf-btn').forEach(btn => btn.classList.remove('ring-2', 'ring-emerald-500'));
+  resetPersonalResult();
+};
+
+function compressImageFileToDataUrl(file, maxDim = 1280, quality = 0.9) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Không thể đọc file ảnh'));
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onerror = () => resolve(e.target.result); // Fallback dùng nguyên bản nếu không decode được
+      img.onload = () => {
+        let w = img.width;
+        let h = img.height;
+        if (w > maxDim || h > maxDim) {
+          if (w >= h) {
+            h = Math.round((h * maxDim) / w);
+            w = maxDim;
+          } else {
+            w = Math.round((w * maxDim) / h);
+            h = maxDim;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
 
 window.chooseImage = function() {
   const input = document.getElementById('imageInput');
@@ -806,21 +908,11 @@ window.chooseImage = function() {
 window.selectSampleImage = function(url, label, btnElement) {
   stopCamera();
 
-  const preview = document.getElementById('preview-image');
-  const badge = document.getElementById('preview-badge');
-  const cameraWrapper = document.getElementById('camera-wrapper');
-
-  if (preview) {
-    preview.src = url;
-    preview.classList.remove('hidden');
-  }
-  if (cameraWrapper) {
-    cameraWrapper.classList.add('hidden');
-  }
-  if (badge) {
-    badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span> <span>${label}</span>`;
-    badge.className = "absolute top-3.5 left-3.5 px-3 py-1 rounded-full text-[11px] font-bold bg-slate-950/80 text-amber-300 backdrop-blur-md border border-amber-400/30 flex items-center gap-1.5 shadow-md z-20";
-  }
+  setPersonalPreviewImage(
+    url,
+    `<span class="w-2 h-2 rounded-full bg-amber-400"></span> <span>${label}</span>`,
+    "absolute top-3.5 left-3.5 px-3 py-1 rounded-full text-[11px] font-bold bg-slate-950/80 text-amber-300 backdrop-blur-md border border-amber-400/30 flex items-center gap-1.5 shadow-md z-20"
+  );
 
   // Cập nhật trạng thái active của các nút mẫu
   document.querySelectorAll('.sample-leaf-btn').forEach(btn => {
@@ -828,17 +920,6 @@ window.selectSampleImage = function(url, label, btnElement) {
   });
   if (btnElement) {
     btnElement.classList.add('ring-2', 'ring-emerald-500');
-  }
-
-  // Đồng bộ currentImage cho luồng dùng Pro nếu chuyển qua
-  if (typeof currentImage !== 'undefined') {
-    currentImage = url;
-    const uploadPreview = document.getElementById('upload-image-preview');
-    const scanPreview = document.getElementById('scan-image-preview');
-    const scanBtn = document.getElementById('scan-btn');
-    if (uploadPreview) uploadPreview.src = url;
-    if (scanPreview) scanPreview.src = url;
-    if (scanBtn) scanBtn.disabled = false;
   }
 
   showToast(`Đã chọn: ${label}`);
@@ -870,7 +951,7 @@ window.startCamera = async function() {
       console.warn("Lỗi mở camera WebRTC hoàn toàn:", fallbackErr);
       const mobileInput = document.getElementById('mobileCameraInput');
       if (mobileInput) {
-        showToast('Chuyển sang Camera gốc của điện thoại...');
+        showToast('Chuyển sang Camera gốc của thiết bị...');
         mobileInput.click();
       } else {
         showToast('Không thể mở camera: ' + (fallbackErr.message || err.message));
@@ -884,6 +965,7 @@ async function openCameraStream(facingMode) {
 
   const video = document.getElementById('camera');
   const preview = document.getElementById('preview-image');
+  const placeholder = document.getElementById('preview-placeholder');
   const cameraWrapper = document.getElementById('camera-wrapper');
   const facingLabel = document.getElementById('camera-facing-label');
 
@@ -905,9 +987,17 @@ async function openCameraStream(facingMode) {
   activeCameraStream = stream;
   video.srcObject = stream;
 
+  // Đảm bảo video chạy và có kích thước khung hình trước khi chụp
+  try {
+    await video.play();
+  } catch (e) {
+    console.warn('video.play() warning:', e);
+  }
+
   // Hiển thị khung camera
   cameraWrapper.classList.remove('hidden');
   if (preview) preview.classList.add('hidden');
+  if (placeholder) placeholder.classList.add('hidden');
 
   if (facingLabel) {
     facingLabel.textContent = (currentFacingMode === 'environment') ? 'Cam sau' : 'Cam trước';
@@ -939,47 +1029,61 @@ window.stopCamera = function() {
   if (cameraWrapper) cameraWrapper.classList.add('hidden');
 
   const preview = document.getElementById('preview-image');
-  if (preview) preview.classList.remove('hidden');
+  const placeholder = document.getElementById('preview-placeholder');
+  if (window.personalImageData) {
+    if (preview) preview.classList.remove('hidden');
+    if (placeholder) placeholder.classList.add('hidden');
+  } else {
+    if (preview) preview.classList.add('hidden');
+    if (placeholder) placeholder.classList.remove('hidden');
+  }
 };
 
 window.capturePhoto = function() {
   const video = document.getElementById('camera');
   const canvas = document.getElementById('canvas');
-  const preview = document.getElementById('preview-image');
-  const badge = document.getElementById('preview-badge');
 
-  if (!video || !video.srcObject) return;
+  if (!video || !video.srcObject) {
+    showToast('Camera chưa sẵn sàng, vui lòng thử lại!');
+    return;
+  }
 
-  canvas.width = video.videoWidth || 640;
-  canvas.height = video.videoHeight || 480;
+  const vw = video.videoWidth || video.clientWidth || 640;
+  const vh = video.videoHeight || video.clientHeight || 480;
+  if (vw === 0 || vh === 0) {
+    showToast('Đang lấy khung hình từ camera, vui lòng bấm chụp lại!');
+    return;
+  }
+
+  // Giới hạn tối đa 1280px để gửi Hugging Face nhanh & ổn định
+  let targetW = vw;
+  let targetH = vh;
+  const maxDim = 1280;
+  if (targetW > maxDim || targetH > maxDim) {
+    if (targetW >= targetH) {
+      targetH = Math.round((targetH * maxDim) / targetW);
+      targetW = maxDim;
+    } else {
+      targetW = Math.round((targetW * maxDim) / targetH);
+      targetH = maxDim;
+    }
+  }
+
+  canvas.width = targetW;
+  canvas.height = targetH;
   const ctx = canvas.getContext('2d');
-  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+  ctx.drawImage(video, 0, 0, targetW, targetH);
 
   const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
 
-  if (preview) {
-    preview.src = dataUrl;
-    preview.classList.remove('hidden');
-  }
-
-  if (badge) {
-    badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> <span>📸 Ảnh vừa chụp</span>`;
-    badge.className = "absolute top-3.5 left-3.5 px-3 py-1 rounded-full text-[11px] font-bold bg-slate-950/80 text-emerald-300 backdrop-blur-md border border-emerald-400/30 flex items-center gap-1.5 shadow-md z-20";
-  }
-
-  // Đồng bộ currentImage
-  if (typeof currentImage !== 'undefined') {
-    currentImage = dataUrl;
-    const uploadPreview = document.getElementById('upload-image-preview');
-    const scanPreview = document.getElementById('scan-image-preview');
-    const scanBtn = document.getElementById('scan-btn');
-    if (uploadPreview) uploadPreview.src = currentImage;
-    if (scanPreview) scanPreview.src = currentImage;
-    if (scanBtn) scanBtn.disabled = false;
-  }
-
   // Bỏ chọn nút mẫu
   document.querySelectorAll('.sample-leaf-btn').forEach(btn => btn.classList.remove('ring-2', 'ring-emerald-500'));
+
+  setPersonalPreviewImage(
+    dataUrl,
+    `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> <span>📸 Ảnh vừa chụp</span>`,
+    "absolute top-3.5 left-3.5 px-3 py-1 rounded-full text-[11px] font-bold bg-slate-950/80 text-emerald-300 backdrop-blur-md border border-emerald-400/30 flex items-center gap-1.5 shadow-md z-20"
+  );
 
   stopCamera();
   showToast('Đã chụp ảnh xong - Nhấn Quét AI để phân tích!');
@@ -990,55 +1094,46 @@ function initPersonalFileInputs() {
   const imageInput = document.getElementById('imageInput');
   const mobileCameraInput = document.getElementById('mobileCameraInput');
 
-  const handleSelectedFile = (file, sourceName) => {
+  const handleSelectedFile = async (file, sourceName) => {
     if (!file) return;
     stopCamera();
 
-    const preview = document.getElementById('preview-image');
-    const badge = document.getElementById('preview-badge');
-    const cameraWrapper = document.getElementById('camera-wrapper');
+    try {
+      const dataUrl = await compressImageFileToDataUrl(file, 1280, 0.9);
 
-    const objectUrl = URL.createObjectURL(file);
-    if (preview) {
-      preview.src = objectUrl;
-      preview.classList.remove('hidden');
+      // Bỏ chọn nút mẫu
+      document.querySelectorAll('.sample-leaf-btn').forEach(btn => btn.classList.remove('ring-2', 'ring-emerald-500'));
+
+      setPersonalPreviewImage(
+        dataUrl,
+        `<span class="w-2 h-2 rounded-full bg-cyan-400"></span> <span>${sourceName}</span>`,
+        "absolute top-3.5 left-3.5 px-3 py-1 rounded-full text-[11px] font-bold bg-slate-950/80 text-cyan-300 backdrop-blur-md border border-cyan-400/30 flex items-center gap-1.5 shadow-md z-20"
+      );
+
+      showToast(`Đã nhận ảnh (${sourceName}) - Nhấn Quét AI để phân tích!`);
+    } catch (err) {
+      console.error('Lỗi xử lý ảnh:', err);
+      showToast('❌ Không thể đọc ảnh vừa chọn, vui lòng thử lại!');
     }
-    if (cameraWrapper) cameraWrapper.classList.add('hidden');
-
-    if (badge) {
-      badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-cyan-400"></span> <span>${sourceName}</span>`;
-      badge.className = "absolute top-3.5 left-3.5 px-3 py-1 rounded-full text-[11px] font-bold bg-slate-950/80 text-cyan-300 backdrop-blur-md border border-cyan-400/30 flex items-center gap-1.5 shadow-md z-20";
-    }
-
-    // Bỏ chọn nút mẫu
-    document.querySelectorAll('.sample-leaf-btn').forEach(btn => btn.classList.remove('ring-2', 'ring-emerald-500'));
-
-    if (typeof currentImage !== 'undefined') {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        currentImage = e.target.result;
-        const uploadPreview = document.getElementById('upload-image-preview');
-        const scanPreview = document.getElementById('scan-image-preview');
-        const scanBtn = document.getElementById('scan-btn');
-        if (uploadPreview) uploadPreview.src = currentImage;
-        if (scanPreview) scanPreview.src = currentImage;
-        if (scanBtn) scanBtn.disabled = false;
-      };
-      reader.readAsDataURL(file);
-    }
-
-    showToast(`Đã nhận ảnh (${sourceName}) - Sẵn sàng quét AI!`);
   };
 
   if (imageInput) {
     imageInput.addEventListener('change', function() {
-      if (this.files && this.files[0]) handleSelectedFile(this.files[0], 'Thư viện ảnh');
+      if (this.files && this.files[0]) {
+        const file = this.files[0];
+        this.value = '';
+        handleSelectedFile(file, 'Thư viện ảnh');
+      }
     });
   }
 
   if (mobileCameraInput) {
     mobileCameraInput.addEventListener('change', function() {
-      if (this.files && this.files[0]) handleSelectedFile(this.files[0], 'Camera điện thoại');
+      if (this.files && this.files[0]) {
+        const file = this.files[0];
+        this.value = '';
+        handleSelectedFile(file, 'Camera điện thoại');
+      }
     });
   }
 }

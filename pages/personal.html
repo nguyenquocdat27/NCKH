@@ -66,13 +66,27 @@
         <div id="scan-line" class="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-transparent via-cyan-400 via-emerald-400 via-amber-400 to-transparent shadow-[0_0_20px_#10b981] hidden z-30"></div>
 
         <!-- Huy hiệu trạng thái trên ảnh -->
-        <div id="preview-badge" class="absolute top-3.5 left-3.5 px-3 py-1 rounded-full text-[11px] font-bold bg-slate-950/80 text-emerald-300 backdrop-blur-md border border-emerald-400/40 flex items-center gap-1.5 shadow-md z-20">
-          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-          <span>🌿 Mẫu lá ớt thực tế (test_thucte)</span>
+        <div id="preview-badge" class="absolute top-3.5 left-3.5 px-3 py-1 rounded-full text-[11px] font-bold bg-slate-950/80 text-cyan-300 backdrop-blur-md border border-cyan-400/40 flex items-center gap-1.5 shadow-md z-20">
+          <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+          <span>📷 Sẵn sàng quét AI</span>
         </div>
 
-        <!-- Ảnh mẫu cây ớt thực tế (mặc định lấy từ research archive) -->
-        <img id="preview-image" src="assets/samples/sample_thucte_1.jpg" alt="Mẫu chẩn đoán AI cây ớt" class="w-full h-full object-cover transition-all duration-300 select-none">
+        <!-- Trạng thái chờ khi chưa chụp/chọn ảnh -->
+        <div id="preview-placeholder" class="flex flex-col items-center justify-center text-center p-6 text-slate-300 select-none">
+          <div class="w-16 h-16 rounded-2xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center mb-3">
+            <i data-lucide="camera" class="w-8 h-8 text-emerald-400"></i>
+          </div>
+          <p class="text-sm font-bold text-white mb-1">Chưa có ảnh lá ớt</p>
+          <p class="text-xs text-slate-400 max-w-[220px] leading-relaxed">Nhấn <span class="text-rose-300 font-semibold">Chụp ảnh</span> hoặc <span class="text-amber-300 font-semibold">Thư viện</span> để tải ảnh thực tế lên quét AI</p>
+        </div>
+
+        <!-- Ảnh thực tế người dùng chụp/tải lên -->
+        <img id="preview-image" src="" alt="Ảnh chẩn đoán AI cây ớt" class="hidden w-full h-full object-cover transition-all duration-300 select-none">
+
+        <!-- Nút xóa/chọn lại ảnh -->
+        <button type="button" id="clear-preview-btn" onclick="resetPersonalImage()" class="hidden absolute top-3.5 right-3.5 w-8 h-8 rounded-full bg-slate-950/75 hover:bg-rose-600 text-white backdrop-blur-md flex items-center justify-center border border-white/30 shadow-lg active:scale-95 transition-all z-20" title="Xóa ảnh để chụp/chọn lại">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
 
         <!-- Khung nhúng Camera trực tiếp (Ưu tiên camera sau) -->
         <div id="camera-wrapper" class="absolute inset-0 hidden flex flex-col z-20 bg-black">
@@ -101,35 +115,6 @@
       </div>
     </div>
     
-    <!-- Thanh chọn nhanh mẫu thực tế (test_thucte) & Minh họa cây ớt -->
-    <div class="mb-4 bg-white/85 backdrop-blur-md rounded-2xl p-2.5 border border-white/80 shadow-md">
-      <div class="flex items-center justify-between mb-2 px-1">
-        <span class="text-[11px] font-bold text-slate-800 flex items-center gap-1">
-          <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-500"></i>
-          Mẫu lá ớt nghiên cứu (test_thucte):
-        </span>
-        <span class="text-[10px] text-emerald-700 font-extrabold">Chạm để thử nhanh</span>
-      </div>
-      <div class="grid grid-cols-4 gap-2">
-        <button type="button" onclick="selectSampleImage('assets/samples/sample_thucte_1.jpg', 'Mẫu lá ớt 1 (test_thucte)', this)" class="sample-leaf-btn ring-2 ring-emerald-500 group relative rounded-xl overflow-hidden border border-slate-300 aspect-[4/3] bg-slate-100 hover:shadow-md transition-all">
-          <img src="assets/samples/sample_thucte_1.jpg" alt="Mẫu lá ớt 1" class="w-full h-full object-cover group-hover:scale-110 transition-transform">
-          <div class="absolute inset-x-0 bottom-0 bg-slate-900/80 text-[9px] font-bold text-white py-0.5 text-center">Mẫu 1</div>
-        </button>
-        <button type="button" onclick="selectSampleImage('assets/samples/sample_thucte_2.jpg', 'Mẫu lá ớt 2 (test_thucte)', this)" class="sample-leaf-btn group relative rounded-xl overflow-hidden border border-slate-300 aspect-[4/3] bg-slate-100 hover:shadow-md transition-all">
-          <img src="assets/samples/sample_thucte_2.jpg" alt="Mẫu lá ớt 2" class="w-full h-full object-cover group-hover:scale-110 transition-transform">
-          <div class="absolute inset-x-0 bottom-0 bg-slate-900/80 text-[9px] font-bold text-white py-0.5 text-center">Mẫu 2</div>
-        </button>
-        <button type="button" onclick="selectSampleImage('assets/samples/sample_thucte_3.jpg', 'Mẫu lá ớt 3 (test_thucte)', this)" class="sample-leaf-btn group relative rounded-xl overflow-hidden border border-slate-300 aspect-[4/3] bg-slate-100 hover:shadow-md transition-all">
-          <img src="assets/samples/sample_thucte_3.jpg" alt="Mẫu lá ớt 3" class="w-full h-full object-cover group-hover:scale-110 transition-transform">
-          <div class="absolute inset-x-0 bottom-0 bg-slate-900/80 text-[9px] font-bold text-white py-0.5 text-center">Mẫu 3</div>
-        </button>
-        <button type="button" onclick="selectSampleImage('assets/samples/illustration_leaf.png', 'Minh họa đa chất cây ớt', this)" class="sample-leaf-btn group relative rounded-xl overflow-hidden border border-slate-300 aspect-[4/3] bg-slate-100 hover:shadow-md transition-all">
-          <img src="assets/samples/illustration_leaf.png" alt="Minh họa cây ớt" class="w-full h-full object-cover group-hover:scale-110 transition-transform">
-          <div class="absolute inset-x-0 bottom-0 bg-purple-900/85 text-[9px] font-bold text-white py-0.5 text-center">Minh họa</div>
-        </button>
-      </div>
-    </div>
-
     <!-- Hidden file inputs -->
     <input type="file" id="imageInput" accept="image/*" class="hidden">
     <input type="file" id="mobileCameraInput" accept="image/*" capture="environment" class="hidden">
@@ -139,7 +124,7 @@
     <!-- 1. NÚT THƯ VIỆN: MÀU VÀNG CAM -->
     <!-- 2. NÚT CHỤP ẢNH: MÀU ĐỎ HỒNG -->
     <!-- 3. NÚT QUÉT AI: MÀU XANH NGỌC BÍCH -->
-    <div class="flex gap-2.5 sm:gap-3 w-full mb-6">
+    <div class="flex gap-2.5 sm:gap-3 w-full mb-4">
       
       <!-- 1. Nút Thư viện: MÀU VÀNG CAM (Amber / Orange) -->
       <button type="button" onclick="chooseImage()" class="flex-1 bg-gradient-to-b from-amber-400 via-amber-500 to-orange-500 hover:from-amber-300 hover:to-orange-600 text-white py-3 sm:py-3.5 rounded-[22px] font-bold transition-all shadow-lg shadow-orange-500/35 flex flex-col items-center gap-1.5 group active:scale-95 border-2 border-amber-300/80">
@@ -166,9 +151,9 @@
       </button>
 
     </div>
-    
+
     <!-- Khu vực hiển thị kết quả phân tích AI -->
-    <div id="ai-result-box" class="hidden w-full glass-card rounded-[24px] border border-white/80 shadow-2xl p-5 sm:p-6 analysis-result bg-white/95">
+    <div id="ai-result-box" class="hidden w-full glass-card rounded-[24px] border border-white/80 shadow-2xl p-5 sm:p-6 analysis-result bg-white/95 mb-4">
       <div id="ai-loading" class="flex items-center gap-3 text-slate-700 py-2">
         <svg class="animate-spin w-6 h-6 text-emerald-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
           <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -191,6 +176,36 @@
         </div>
       </div>
     </div>
+
+    <!-- Tùy chọn phụ: Thử nhanh ảnh mẫu nghiên cứu (thu gọn mặc định) -->
+    <details class="mb-4 bg-white/80 backdrop-blur-md rounded-2xl p-2.5 border border-white/80 shadow-md group">
+      <summary class="flex items-center justify-between px-1 cursor-pointer list-none select-none">
+        <span class="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-500"></i>
+          Hoặc dùng thử nhanh ảnh mẫu (test_thucte)
+        </span>
+        <span class="text-[10px] text-emerald-700 font-bold group-open:hidden">Mở xem ▾</span>
+        <span class="text-[10px] text-slate-500 font-bold hidden group-open:inline">Thu gọn ▴</span>
+      </summary>
+      <div class="grid grid-cols-4 gap-2 mt-2.5">
+        <button type="button" onclick="selectSampleImage('assets/samples/sample_thucte_1.jpg', 'Mẫu lá ớt 1 (test_thucte)', this)" class="sample-leaf-btn group relative rounded-xl overflow-hidden border border-slate-300 aspect-[4/3] bg-slate-100 hover:shadow-md transition-all">
+          <img src="assets/samples/sample_thucte_1.jpg" alt="Mẫu lá ớt 1" class="w-full h-full object-cover group-hover:scale-110 transition-transform">
+          <div class="absolute inset-x-0 bottom-0 bg-slate-900/80 text-[9px] font-bold text-white py-0.5 text-center">Mẫu 1</div>
+        </button>
+        <button type="button" onclick="selectSampleImage('assets/samples/sample_thucte_2.jpg', 'Mẫu lá ớt 2 (test_thucte)', this)" class="sample-leaf-btn group relative rounded-xl overflow-hidden border border-slate-300 aspect-[4/3] bg-slate-100 hover:shadow-md transition-all">
+          <img src="assets/samples/sample_thucte_2.jpg" alt="Mẫu lá ớt 2" class="w-full h-full object-cover group-hover:scale-110 transition-transform">
+          <div class="absolute inset-x-0 bottom-0 bg-slate-900/80 text-[9px] font-bold text-white py-0.5 text-center">Mẫu 2</div>
+        </button>
+        <button type="button" onclick="selectSampleImage('assets/samples/sample_thucte_3.jpg', 'Mẫu lá ớt 3 (test_thucte)', this)" class="sample-leaf-btn group relative rounded-xl overflow-hidden border border-slate-300 aspect-[4/3] bg-slate-100 hover:shadow-md transition-all">
+          <img src="assets/samples/sample_thucte_3.jpg" alt="Mẫu lá ớt 3" class="w-full h-full object-cover group-hover:scale-110 transition-transform">
+          <div class="absolute inset-x-0 bottom-0 bg-slate-900/80 text-[9px] font-bold text-white py-0.5 text-center">Mẫu 3</div>
+        </button>
+        <button type="button" onclick="selectSampleImage('assets/samples/illustration_leaf.png', 'Minh họa đa chất cây ớt', this)" class="sample-leaf-btn group relative rounded-xl overflow-hidden border border-slate-300 aspect-[4/3] bg-slate-100 hover:shadow-md transition-all">
+          <img src="assets/samples/illustration_leaf.png" alt="Minh họa cây ớt" class="w-full h-full object-cover group-hover:scale-110 transition-transform">
+          <div class="absolute inset-x-0 bottom-0 bg-purple-900/85 text-[9px] font-bold text-white py-0.5 text-center">Minh họa</div>
+        </button>
+      </div>
+    </details>
 
   </div>
 </div>
